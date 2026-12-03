@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 # Araba önizlemesini headless Chrome ile PNG'ye çeker.
 # Kullanım: bash taslaklar/onizle.sh <araba-id> <çıktı.png> [gece: 1] [boya: %23hex]
+#   ör. bash taslaklar/onizle.sh zirve zirve.png  →  cikti/zirve.png
 # Sunucu http://localhost:5173 üzerinde çalışıyor olmalı. Sayfa ve JS dosyaları her seferinde
 # benzersiz sorgu ile istenir (önbellek eski dosya veremez); araba başına sabit bir profil klasörü kullanılır.
 set -e
 CAR="$1"; OUT="$2"; NIGHT="${3:-0}"; PAINT="${4:-}"
 if [ -z "$CAR" ] || [ -z "$OUT" ]; then echo "kullanım: onizle.sh <id> <out.png> [1] [%23hex]"; exit 1; fi
+# Çıktı yalnızca dosya adıysa (klasörsüz) proje kökündeki cikti/ klasörüne yazılır; cikti/ repoya girmez.
+case "$OUT" in */*) ;; *) OUT="$(cd "$(dirname "$0")/.." && pwd)/cikti/$OUT" ;; esac
+mkdir -p "$(dirname "$OUT")"
 CHROME="/c/Program Files/Google/Chrome/Application/chrome.exe"
 PROF="${TEMP:-/tmp}/sonsuzyol-onizle-profil/$CAR"
 mkdir -p "$PROF"

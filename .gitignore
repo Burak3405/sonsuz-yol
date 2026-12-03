@@ -18,3 +18,6 @@ taslaklar/araba-kalite.js
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Betik çıktıları (onizle.sh, paylasim-gorseli.sh yalnızca dosya adı verilince buraya yazar)
+cikti/
