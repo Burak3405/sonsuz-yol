@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#05030a">
+<title>Sonsuz Yol</title>
+<meta name="description" content="Sonsuzluğa uzanan bir yolda, kendi müziğinle sakin bir sürüş.">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<!-- Paylaşım önizlemesi (WhatsApp, X, Discord…). Görsel tam adresle verilir: bazı uygulamalar göreli yolu okumaz. -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://burak3405.github.io/sonsuz-yol/">
+<meta property="og:site_name" content="Sonsuz Yol">
+<meta property="og:locale" content="tr_TR">
+<meta property="og:title" content="Sonsuz Yol">
+<meta property="og:description" content="Sonsuzluğa uzanan bir yolda, kendi müziğinle sakin bir sürüş.">
+<meta property="og:image" content="https://burak3405.github.io/sonsuz-yol/paylasim.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Yağmurlu gece şehrinde mavi bir spor araba; solda Sonsuz Yol yazısı.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Sonsuz Yol">
+<meta name="twitter:description" content="Sonsuzluğa uzanan bir yolda, kendi müziğinle sakin bir sürüş.">
+<meta name="twitter:image" content="https://burak3405.github.io/sonsuz-yol/paylasim.jpg">
+<!-- Yazı tipleri yerel (fonts/), @font-face tanımları css/style.css başında. rel="preload" kullanma:
+     çift tıklayıp file:// ile açınca Chrome onu CORS'a takar ve konsola hata yazar. -->
+<link rel="stylesheet" href="css/style.css?v=13">
+</head>
+<body>
+
+<canvas id="scene" tabindex="0"></canvas>
+<div id="fade"></div>
+
+<!-- Sinematik başlık kartı -->
+<div id="titlecard" aria-live="polite">
+  <div class="tc-k" id="tc-k"></div>
+  <div class="tc-t" id="tc-t"></div>
+  <div class="tc-s" id="tc-s"></div>
+</div>
+
+<div id="toast"></div>
+
+<!-- GİRİŞ -->
+<section id="intro">
+  <div class="intro-inner">
+    <div class="kicker intro-anim" style="--d:.2s">Bir yol hikâyesi</div>
+    <h1 class="logo" id="logo"><span>Sonsuz</span><span>Yol</span></h1>
+    <p class="tagline intro-anim" style="--d:1.3s">Yolun sonu yok. Acelen de.</p>
+    <button class="btn-start intro-anim" style="--d:1.6s" id="start" disabled>
+      <span id="start-label">Yol hazırlanıyor…</span>
+    </button>
+    <div class="intro-meta intro-anim" style="--d:1.9s" id="intro-meta"></div>
+  </div>
+  <div class="intro-foot intro-anim" style="--d:2.2s">
+    <span><i data-icon="headphones"></i>Kulaklıkla daha güzel</span>
+    <span class="sep"></span>
+    <span><i data-icon="keyboard"></i>W A S D ile sür</span>
+  </div>
+</section>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="trip fadeable">
+    <div class="trip-km"><span id="trip-km">0.0</span><small>km</small></div>
+    <div class="trip-meta"><span id="trip-time">00:00</span><span class="sep"></span><span id="trip-env">—</span></div>
+  </div>
+
+  <nav class="toolbar glass fadeable" aria-label="Menü">
+    <button class="tbtn" data-panel="garage" data-tip="Garaj · G" data-icon="car"></button>
+    <button class="tbtn" data-panel="routes" data-tip="Rotalar · R" data-icon="route"></button>
+    <button class="tbtn" data-panel="music" data-tip="Müzik · M" data-icon="music"></button>
+    <span class="tdiv"></span>
+    <button class="tbtn" data-action="camera" data-tip="Kamera · C" data-icon="video"></button>
+    <button class="tbtn" data-action="autopilot" data-tip="Otopilot · O" data-icon="infinity"></button>
+    <button class="tbtn" data-action="photo" data-tip="Fotoğraf modu · P" data-icon="aperture"></button>
+    <span class="tdiv"></span>
+    <button class="tbtn" data-panel="settings" data-tip="Ayarlar" data-icon="sliders"></button>
+    <button class="tbtn" data-action="fullscreen" data-tip="Tam ekran · F" data-icon="expand"></button>
+  </nav>
+
+  <div class="speedo">
+    <svg viewBox="0 0 220 186" aria-hidden="true">
+      <defs>
+        <linearGradient id="speedGrad" x1="0" y1="1" x2="1" y2="0">
+          <stop offset="0" stop-color="var(--accent2)"/>
+          <stop offset="1" stop-color="var(--accent)"/>
+        </linearGradient>
+      </defs>
+      <g id="speed-ticks"></g>
+      <circle class="arc-bg" cx="110" cy="110" r="90" fill="none" stroke-width="3" stroke-linecap="round"
+              stroke-dasharray="424.12 565.49" transform="rotate(135 110 110)"/>
+      <circle class="arc-fg" id="speed-arc" cx="110" cy="110" r="90" fill="none" stroke-width="4" stroke-linecap="round"
+              stroke-dasharray="424.12 565.49" stroke-dashoffset="424.12" transform="rotate(135 110 110)"/>
+    </svg>
+    <div class="speed-num" id="speed">0</div>
+    <div class="speed-unit" id="speed-unit">km/sa</div>
+    <div class="speed-chip" id="speed-chip">Seyir</div>
+  </div>
+
+  <div class="np glass fadeable" id="np">
+    <canvas id="np-viz" width="88" height="88"></canvas>
+    <div class="np-text">
+      <div class="np-title" id="np-title">—</div>
+      <div class="np-sub" id="np-sub">Müzik</div>
+    </div>
+    <div class="np-ctrl">
+      <button data-action="prev" aria-label="Önceki" data-icon="prev"></button>
+      <button data-action="toggle-music" aria-label="Oynat / Duraklat" id="np-play" data-icon="pause"></button>
+      <button data-action="next" aria-label="Sonraki" data-icon="next"></button>
+    </div>
+  </div>
+
+  <div class="cam-chip fadeable" id="cam-chip"><i data-icon="video"></i><span id="cam-label">Takip</span></div>
+
+  <div class="keys glass" id="keys">
+    <div><kbd>W</kbd><kbd>S</kbd> hızlan / yavaşla</div>
+    <div><kbd>A</kbd><kbd>D</kbd> şerit değiştir</div>
+    <div><kbd>C</kbd> kamera <kbd>O</kbd> otopilot <kbd>P</kbd> fotoğraf <kbd>H</kbd> arayüzü gizle</div>
+  </div>
+</div>
+
+<!-- PANEL -->
+<aside class="panel glass" id="panel" aria-hidden="true">
+  <header>
+    <div>
+      <div class="ph-kicker" id="panel-kicker"></div>
+      <h2 id="panel-title"></h2>
+    </div>
+    <button class="icon-btn" data-action="close-panel" aria-label="Kapat" data-icon="close"></button>
+  </header>
+  <div class="panel-body" id="panel-body"></div>
+</aside>
+
+<!-- Fotoğraf modu -->
+<div class="photo-bar glass" id="photo-bar">
+  <span class="pb-label"><i data-icon="aperture"></i>Fotoğraf modu</span>
+  <button class="pb-btn" data-action="camera" data-icon="video">Açı</button>
+  <button class="pb-btn primary" data-action="snap" data-icon="download">Kaydet</button>
+  <button class="pb-btn" data-action="photo" data-icon="close">Çık</button>
+</div>
+
+<!-- Dokunmatik kontroller -->
+<div class="touch" id="touch">
+  <div class="t-left">
+    <button class="t-btn" data-key="left" aria-label="Sola" data-icon="chev-left"></button>
+    <button class="t-btn" data-key="right" aria-label="Sağa" data-icon="chev-right"></button>
+  </div>
+  <div class="t-right">
+    <button class="t-btn small" data-key="down" aria-label="Fren" data-icon="minus"></button>
+    <button class="t-btn tall" data-key="up" aria-label="Gaz" data-icon="plus"></button>
+  </div>
+</div>
+
+<div id="fatal" class="fatal"></div>
+
+<!-- Three.js (r147, MIT) ve post-processing — yerel kopya, internetsiz çalışır -->
+<script src="lib/three/three.min.js"></script>
+<script src="lib/three/BufferGeometryUtils.js"></script>
+<script src="lib/three/CopyShader.js"></script>
+<script src="lib/three/LuminosityHighPassShader.js"></script>
+<script src="lib/three/EffectComposer.js"></script>
+<script src="lib/three/RenderPass.js"></script>
+<script src="lib/three/ShaderPass.js"></script>
+<script src="lib/three/UnrealBloomPass.js"></script>
+
+<script src="js/core.js?v=13"></script>
+<script src="js/sky.js?v=13"></script>
+<script src="js/environments.js?v=13"></script>
+<script src="js/cars.js?v=13"></script>
+<script src="js/audio.js?v=13"></script>
+<script src="js/araba-spor.js?v=13"></script>
+<script src="js/araba-muscle.js?v=13"></script>
+<script src="js/araba-pikap.js?v=13"></script>
+<script src="js/araba-minibus.js?v=13"></script>
+<script src="js/world.js?v=13"></script>
+<script src="js/traffic.js?v=13"></script>
+<script src="js/carpisma-his.js?v=13"></script>
+<script src="js/trafik-isik.js?v=13"></script>
+<script src="js/ui.js?v=13"></script>
+<script src="js/main.js?v=13"></script>
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Araba önizleme</title>
+<style>
+  html, body { margin: 0; background: #0b0c10; color: #dfe3ea; font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }
+  canvas { display: block; }
+  #info { position: fixed; left: 8px; top: 6px; white-space: pre; text-shadow: 0 1px 2px #000; }
+  .lbl { position: fixed; color: #fff; opacity: .75; font-size: 12px; text-shadow: 0 1px 2px #000; }
+</style>
+</head>
+<body>
+<!-- Kullanım: araba-onizleme.html?car=<id>[&paint=%23hex][&night=1][&w=1920]
+     6 açı tek görüntüde: garaj küçük resmi, takip kamerası (oyuncunun gördüğü), yan, ön, arka 3/4, üst.
+     Sol üstte üçgen sayısı ve yapım süresi yazar. Bitince document.title = 'HAZIR'. -->
+<div id="info">yükleniyor…</div>
+<script src="../lib/three/three.min.js"></script>
+<script src="../lib/three/BufferGeometryUtils.js"></script>
+<script>
+  // index.html ile aynı sıra (world/ui olmadan); araba dosyaları buradan otomatik yüklenir
+  window.__files = ['core', 'sky', 'environments', 'cars', 'audio', 'araba-spor', 'araba-muscle', 'araba-pikap', 'araba-minibus'];
+  window.__files.forEach((f) => document.write('<script src="../js/' + f + '.js?t=' + Date.now() + '"><\/script>'));
+</script>
+<script>
+(function () {
+  const q = new URLSearchParams(location.search);
+  const id = q.get('car') || 'aurora';
+  const night = q.get('night') === '1';
+  const W = +(q.get('w') || 1920), H = Math.round(W * 0.375);
+  const info = document.getElementById('info');
+  const def = SY.CARS.find((c) => c.id === id);
+  if (!def) { info.textContent = 'Araba yok: ' + id + '\nVar olanlar: ' + SY.CARS.map((c) => c.id).join(', '); document.title = 'HAZIR'; return; }
+
+  const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  R.setPixelRatio(1);
+  R.setSize(W, H);
+  R.shadowMap.enabled = true;
+  R.shadowMap.type = THREE.PCFSoftShadowMap;
+  document.body.appendChild(R.domElement);
+
+  const sky = night
+    ? { top: '#05060d', mid: '#0d1224', horizon: '#1e2440', sunDir: [0.2, 0.5, 0.6], sunA: '#cfd8ff', sunB: '#8890b0', sunSize: 0.12, glow: '#6a78c0', glowStr: 0.25 }
+    : { top: '#2f5d93', mid: '#7fa8d1', horizon: '#d8e2ea', sunDir: [-0.4, 0.55, -0.5], sunA: '#ffffff', sunB: '#fff4d8', sunSize: 0.3, glow: '#fff2d0', glowStr: 0.4 };
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(sky.horizon);
+  const skyM = SY.sky.createMaterial();
+  SY.sky.apply(skyM, sky);
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), skyM));
+  // araba için ayrı env (oyundaki carEnvRT gibi: gökyüzü + ışık şeritleri + koyu zemin)
+  const es = new THREE.Scene();
+  const skyM2 = SY.sky.createMaterial();
+  SY.sky.apply(skyM2, sky);
+  es.add(new THREE.Mesh(new THREE.SphereGeometry(40, 32, 16), skyM2));
+  es.add(SY.carFormers(new THREE.Group(), { top: sky.top, horizon: sky.horizon, sun: sky.sunA, road: '#26262b', night }));
+  const carEnv = new THREE.PMREMGenerator(R).fromScene(es, 0.02).texture;
+
+  scene.add(new THREE.HemisphereLight(night ? '#4a5590' : '#dfe9ff', '#2a2a30', night ? 0.35 : 0.7));
+  const sun = new THREE.DirectionalLight('#ffffff', night ? 0.25 : 1.0);
+  sun.position.set(-4, 8, -3);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 0.5, far: 30 });
+  scene.add(sun);
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ color: '#26262b', roughness: 0.92 }));
+  road.rotation.x = -Math.PI / 2;
+  road.receiveShadow = true;
+  scene.add(road);
+  for (let i = -6; i <= 6; i++) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 2.2), new THREE.MeshBasicMaterial({ color: '#8a8a80' }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(1.75, 0.005, i * 5);
+    scene.add(m);
+  }
+
+  const t0 = performance.now();
+  const car = SY.buildCar(def, q.get('paint') || def.paint);
+  const ms = performance.now() - t0;
+  car.root.traverse((o) => { if (o.material && 'envMap' in o.material && Object.values(car.mats).includes(o.material)) { o.material.envMap = carEnv; o.material.needsUpdate = true; } });
+  car.beams.visible = night;
+  scene.add(car.root);
+  let tris = 0, meshes = 0;
+  car.root.traverse((o) => { if (o.isMesh) { meshes++; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; } });
+  const bb = new THREE.Box3().setFromObject(car.body);
+  const sz = bb.getSize(new THREE.Vector3());
+
+  const views = [
+    ['Garaj küçük resmi', 24, [-6.1, 2.1, -7.4], [0.1, 0.62, 0.35]],
+    ['Takip kamerası', 55, [0, 2.0, 6.8], [0, 1.0, -6]],
+    ['Yan', 22, [-12, 1.0, 0], [0, 0.85, 0]],
+    ['Ön', 22, [0, 1.1, -12], [0, 0.85, 0]],
+    ['Arka 3/4', 26, [6.2, 2.2, 7.6], [0, 0.7, 0]],
+    ['Üst', 30, [0.01, 11, 0], [0, 0, 0]],
+  ];
+  const cw = W / 3, ch = H / 2;
+  R.setScissorTest(true);
+  views.forEach((v, i) => {
+    const x = (i % 3) * cw, y = H - (Math.floor(i / 3) + 1) * ch;
+    const cam = new THREE.PerspectiveCamera(v[1], cw / ch, 0.1, 500);
+    cam.position.set(...v[2]);
+    cam.lookAt(...v[3]);
+    R.setViewport(x, y, cw, ch);
+    R.setScissor(x, y, cw, ch);
+    R.render(scene, cam);
+    const l = document.createElement('div');
+    l.className = 'lbl';
+    l.style.left = (i % 3) * cw + 8 + 'px';
+    l.style.top = Math.floor(i / 3) * ch + 24 + 'px';
+    l.textContent = v[0];
+    document.body.appendChild(l);
+  });
+  info.textContent = `${def.name} (${def.id})  üçgen: ${Math.round(tris)}  mesh: ${meshes}  yapım: ${ms.toFixed(0)} ms  gövde: ${sz.x.toFixed(2)} × ${sz.y.toFixed(2)} × ${sz.z.toFixed(2)} m (G×Y×U)  W/L tanımı: ${def.W} / ${def.L}`;
+  window.__stats = { tris: Math.round(tris), meshes, ms, size: sz.toArray() };
+  document.title = 'HAZIR';
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+# Her main push'unda yayın kopyasını üretir, denetler ve GitHub Pages'e yükler.
+# Denetim (yayin-hazirla.sh) başarısız olursa site güncellenmez, eski sürüm yayında kalır.
+# Yayın, depo değişkeni YAYIN_ACIK = true olduğunda çalışır; yoksa iş atlanır (hata vermez).
+name: Yayın
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  yayin:
+    if: vars.YAYIN_ACIK == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Yayın kopyasını hazırla ve denetle
+        run: bash yayin-hazirla.sh
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: yayin
+      - id: deploy
+        uses: actions/deploy-pages@v4

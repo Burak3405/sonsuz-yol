@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<!-- Paylaşım (og:image) görseli çekmek için: oyunu çerçevede açar, arayüzü gizler, istenirse başlık yazar.
+     Kullanım: bash taslaklar/paylasim-gorseli.sh <rota> <araba> <çıktı.png> [yazı: 1|0] -->
+<style>
+  /* oyunla aynı yerel yazı tipleri (fonts/) */
+  @font-face { font-family: 'Outfit'; font-weight: 300 600; font-display: block; src: url('../fonts/outfit-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: 'Outfit'; font-weight: 300 600; font-display: block; src: url('../fonts/outfit-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: 'Unbounded'; font-weight: 300 600; font-display: block; src: url('../fonts/unbounded-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: 'Unbounded'; font-weight: 300 600; font-display: block; src: url('../fonts/unbounded-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #05030a; }
+  iframe { position: absolute; inset: 0; width: 1200px; height: 630px; border: 0; }
+  .golge { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5,3,10,.78) 0%, rgba(5,3,10,.35) 38%, rgba(5,3,10,0) 60%); }
+  .yazi { position: absolute; left: 64px; top: 50%; transform: translateY(-50%); color: #fff; font-family: Outfit, system-ui, sans-serif; }
+  .kicker { font-size: 16px; letter-spacing: .55em; text-transform: uppercase; opacity: .75; font-weight: 300; }
+  /* oyunun giriş ekranındaki logoyla aynı (css/style.css .logo) */
+  .logo { font-family: Unbounded, system-ui, sans-serif; font-weight: 300; font-size: 74px; line-height: .9; margin: 20px 0 20px; text-transform: uppercase; }
+  .logo span { display: block; letter-spacing: .06em; background: linear-gradient(180deg, #fff 30%, var(--vurgu, #ff9de6) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .logo span:last-child { font-weight: 600; letter-spacing: .42em; font-size: .62em; margin-top: .12em; }
+  .tag { font-size: 24px; font-weight: 300; opacity: .85; }
+</style>
+</head>
+<body>
+<iframe id="oyun"></iframe>
+<div id="ust" hidden>
+  <div class="golge"></div>
+  <div class="yazi">
+    <div class="kicker">Bir yol hikâyesi</div>
+    <div class="logo"><span>Sonsuz</span><span>Yol</span></div>
+    <div class="tag">Yolun sonu yok. Acelen de.</div>
+  </div>
+</div>
+<script>
+  const q = new URLSearchParams(location.search);
+  const ENV = q.get('env') || 'neon', CAR = q.get('car') || 'aurora', YAZI = q.get('yazi') !== '0';
+  const fr = document.getElementById('oyun');
+  fr.src = '../index.html?t=' + Date.now();
+  const bekle = setInterval(() => {
+    const w = fr.contentWindow, d = fr.contentDocument;
+    if (!w || !w.SY || !w.SY.world || !w.SY.world.car || !w.SY.world.start) return;
+    clearInterval(bekle);
+    const SY = w.SY;
+    ['intro', 'hud', 'touch', 'titlecard', 'toast', 'panel', 'photo-bar', 'fade'].forEach((id) => {
+      const el = d.getElementById(id); if (el) el.style.display = 'none';
+    });
+    SY.world.setQuality('high');
+    SY.world.setEnvironment(ENV);
+    SY.world.setCar(CAR);
+    SY.world.start();
+    SY.world.state.speed = 28;
+    // ısınma: yazılımla çizim çok yavaş, bu yüzden kareleri çizmeden simüle et, sonra tek kare çiz
+    const cizim = SY.world.render;
+    SY.world.render = () => {};
+    try { for (let i = 0; i < 360; i++) SY.world.update(1 / 60); } finally { SY.world.render = cizim; }
+    SY.world.update(1 / 60);
+    // logo geçişi rotanın vurgu rengiyle (oyundaki gibi)
+    const env = SY.ENVS.find((e) => e.id === ENV);
+    if (env && env.accent) document.documentElement.style.setProperty('--vurgu', 'color-mix(in srgb, ' + env.accent + ' 65%, #fff)');
+    document.getElementById('ust').hidden = !YAZI;
+    document.title = 'hazir';
+  }, 100);
+</script>
+</body>
+</html>
