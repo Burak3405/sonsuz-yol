@@ -1,18 +1,8 @@
 # Üretilen yayın kopyası (GitHub Actions her push'ta yeniden üretir)
 yayin/
 
-# Eski sürüm yedeği
-yedek/
-
-# Trafik denemesi sayfası (oyuna taşındı)
-deneme-trafik.html
-js/trafik-deneme.js
-js/deneme-carpisma-his.js
-js/deneme-trafik-isik.js
-
-# yedek/cars.js'e bağlı karşılaştırma sayfası (tek dosyalık sürümü araba-kalite-tek.html)
-taslaklar/araba-kalite.html
-taslaklar/araba-kalite.js
+# Artık kullanılmayan eski sürümler ve denemeler (yalnızca yerelde saklanır)
+arsiv/
 
 # Sistem dosyaları
 Thumbs.db
